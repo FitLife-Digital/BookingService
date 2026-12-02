@@ -13,15 +13,16 @@ var httpClientHandler = new HttpClientHandler();
 httpClientHandler.ServerCertificateCustomValidationCallback =
     (message, cert, chain, errors) => true;
 
-var authMethod = new TokenAuthMethodInfo(
-    "00000000-0000-0000-0000-000000000000");
+string vaultToken = builder.Configuration["VAULT_TOKEN"]
+    ?? throw new InvalidOperationException("VAULT_TOKEN mangler");
+string vaultAddr = builder.Configuration["VAULT_ADDR"]
+    ?? throw new InvalidOperationException("VAULT_ADDR mangler");
 
-var vaultSettings = new VaultClientSettings(
-    "https://localhost:8200",
-    authMethod)
+var authMethod = new TokenAuthMethodInfo(vaultToken);
+
+var vaultSettings = new VaultClientSettings(vaultAddr, authMethod)
 {
-    MyHttpClientProviderFunc = handler =>
-        new HttpClient(httpClientHandler)
+    MyHttpClientProviderFunc = handler => new HttpClient(httpClientHandler)
 };
 
 IVaultClient vaultClient = new VaultClient(vaultSettings);
