@@ -1,3 +1,4 @@
+
 namespace BookingService;
 
 public class WeatherForecast
