@@ -1,7 +1,10 @@
+using System.Net;
 using System.Text;
+using BookingService.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using VaultSharp;
+using VaultSharp.Core;
 using VaultSharp.V1.AuthMethods.Token;
 using VaultSharp.V1.Commons;
 
@@ -35,6 +38,31 @@ Secret<SecretData> jwtSecret =
 
 string myIssuer = jwtSecret.Data.Data["Issuer"].ToString()!;
 string mySecret = jwtSecret.Data.Data["Secret"].ToString()!;
+
+// MongoDB: credentials hentes fra Vault (secret/mongodb, nøglen "ConnectionString").
+// Findes hemmeligheden ikke, bruges miljøvariablen MONGODB_CONNECTION_STRING (lokal udvikling).
+string? mongoConnectionString = builder.Configuration["MONGODB_CONNECTION_STRING"];
+try
+{
+    Secret<SecretData> mongoSecret =
+        await vaultClient.V1.Secrets.KeyValue.V2.ReadSecretAsync(
+            path: "mongodb",
+            mountPoint: "secret");
+    mongoConnectionString = mongoSecret.Data.Data["ConnectionString"].ToString();
+}
+catch (VaultApiException ex) when (ex.HttpStatusCode == HttpStatusCode.NotFound)
+{
+    // Ingen hemmelighed i Vault: behold værdien fra miljøvariablen
+}
+
+string mongoDatabase = builder.Configuration["MONGODB_DATABASE"] ?? "BookingDb";
+
+builder.Services.AddBookingPersistence(
+    mongoConnectionString
+        ?? throw new InvalidOperationException(
+            "MongoDB mangler: læg ConnectionString i Vault (secret/mongodb) eller sæt MONGODB_CONNECTION_STRING"),
+    mongoDatabase);
+
 // Add services to the container.
 
 builder.Services
