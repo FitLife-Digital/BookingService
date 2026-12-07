@@ -1,6 +1,3 @@
 @BookingService_HostAddress = http://localhost:5179
 
-GET {{BookingService_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
+# Endpoints tilføjes i trin 3 (controller), jf. fitlife-docs/contracts/openapi/booking-service.yaml
