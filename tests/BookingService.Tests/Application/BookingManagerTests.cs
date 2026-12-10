@@ -242,6 +242,65 @@ public class BookingManagerTests
         Assert.Equal(0, availability.AvailableSpots);
     }
 
+    // ---------------------------------------------------------------- Hent booking og deltagerliste
+
+    [Fact]
+    public async Task GetBooking_OwnBooking_ReturnsIt()
+    {
+        var booking = ExistingBooking(MemberId, TimeSpan.FromHours(1));
+        _repo.Setup(r => r.GetByIdAsync("b1", It.IsAny<CancellationToken>())).ReturnsAsync(booking);
+
+        var result = await _sut.GetBookingAsync("b1", MemberId, requesterCanSeeAll: false);
+
+        Assert.Same(booking, result);
+    }
+
+    [Fact]
+    public async Task GetBooking_SomeoneElsesBookingAsMember_ThrowsNotYourBooking()
+    {
+        var booking = ExistingBooking(OtherMemberId, TimeSpan.FromHours(1));
+        _repo.Setup(r => r.GetByIdAsync("b1", It.IsAny<CancellationToken>())).ReturnsAsync(booking);
+
+        var ex = await Assert.ThrowsAsync<BookingRuleException>(() =>
+            _sut.GetBookingAsync("b1", MemberId, requesterCanSeeAll: false));
+
+        Assert.Equal(BookingErrorCode.NotYourBooking, ex.Code);
+    }
+
+    [Fact]
+    public async Task GetBooking_TrainerOrAdmin_CanSeeAnyBooking()
+    {
+        var booking = ExistingBooking(OtherMemberId, TimeSpan.FromHours(1));
+        _repo.Setup(r => r.GetByIdAsync("b1", It.IsAny<CancellationToken>())).ReturnsAsync(booking);
+
+        var result = await _sut.GetBookingAsync("b1", requesterMemberId: "", requesterCanSeeAll: true);
+
+        Assert.Same(booking, result);
+    }
+
+    [Fact]
+    public async Task GetBooking_NotFound_ThrowsBookingNotFound()
+    {
+        _repo.Setup(r => r.GetByIdAsync("missing", It.IsAny<CancellationToken>())).ReturnsAsync((Booking?)null);
+
+        var ex = await Assert.ThrowsAsync<BookingRuleException>(() =>
+            _sut.GetBookingAsync("missing", MemberId, requesterCanSeeAll: false));
+
+        Assert.Equal(BookingErrorCode.BookingNotFound, ex.Code);
+    }
+
+    [Fact]
+    public async Task GetBookingsForClass_ReturnsBookingsFromRepository()
+    {
+        var bookings = new List<Booking> { ExistingBooking(MemberId, TimeSpan.FromHours(1)) };
+        _repo.Setup(r => r.GetByClassAsync(ClassId, BookingStatus.Active, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(bookings);
+
+        var result = await _sut.GetBookingsForClassAsync(ClassId, BookingStatus.Active);
+
+        Assert.Single(result);
+    }
+
     // ---------------------------------------------------------------- MemberDeleted-event
 
     [Fact]

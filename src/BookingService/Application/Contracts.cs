@@ -39,6 +39,9 @@ public interface IBookingRepository
     Task<Booking?> GetActiveAsync(string memberId, string classId, CancellationToken ct = default);
     Task<IReadOnlyList<Booking>> GetByMemberAsync(string memberId, BookingStatus? status, CancellationToken ct = default);
 
+    /// <summary>Bookinger på ét hold, fx til trænerens deltagerliste.</summary>
+    Task<IReadOnlyList<Booking>> GetByClassAsync(string classId, BookingStatus? status, CancellationToken ct = default);
+
     /// <summary>
     /// Gemmer en ny booking. Returnerer false, hvis det unikke index på
     /// {memberId, classId} for aktive bookinger blev ramt (samtidig dobbeltbooking, BR05).
