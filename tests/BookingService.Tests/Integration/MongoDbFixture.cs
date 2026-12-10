@@ -9,8 +9,7 @@ namespace BookingService.Tests.Integration;
 /// </summary>
 public class MongoDbFixture : IAsyncLifetime
 {
-    private readonly MongoDbContainer _container = new MongoDbBuilder()
-        .WithImage("mongo:8.0")
+    private readonly MongoDbContainer _container = new MongoDbBuilder("mongo:8.0")
         .Build();
 
     public IMongoClient Client { get; private set; } = null!;
