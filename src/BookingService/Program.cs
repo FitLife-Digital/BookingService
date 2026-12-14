@@ -63,6 +63,9 @@ builder.Services.AddBookingPersistence(
             "MongoDB mangler: læg ConnectionString i Vault (secret/mongodb) eller sæt MONGODB_CONNECTION_STRING"),
     mongoDatabase);
 
+// RabbitMQ: lytter på MemberDeleted fra MemberService (BR11)
+builder.Services.AddMemberDeletedConsumer(builder.Configuration);
+
 // Add services to the container.
 
 builder.Services

@@ -8,7 +8,6 @@ public interface IBookingManager
     Task<Booking> CancelBookingAsync(string bookingId, string requesterMemberId, bool requesterIsAdmin, CancellationToken ct = default);
     Task<IReadOnlyList<Booking>> GetMyBookingsAsync(string memberId, BookingStatus? status = BookingStatus.Active, CancellationToken ct = default);
     Task<Availability> GetAvailabilityAsync(string classId, CancellationToken ct = default);
-    Task<int> HandleMemberDeletedAsync(string memberId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -111,29 +110,5 @@ public class BookingManager : IBookingManager
         var available = Math.Max(0, fitnessClass.Capacity - booked);
 
         return new Availability(classId, fitnessClass.Capacity, booked, available);
-    }
-
-    /// <summary>
-    /// Kaldes af RabbitMQ-lytteren, når MemberDeleted modtages (trin 6).
-    /// Annullerer medlemmets aktive bookinger på hold, der ikke er startet, og frigiver pladserne (BR11).
-    /// Bookinger på hold, der er startet, bevares som historik.
-    /// Idempotent: modtages samme event to gange, er der ingen aktive bookinger tilbage anden gang.
-    /// </summary>
-    /// <returns>Antal annullerede bookinger (bruges til logging).</returns>
-    public async Task<int> HandleMemberDeletedAsync(string memberId, CancellationToken ct = default)
-    {
-        var now = _time.GetUtcNow();
-        var activeBookings = await _repository.GetByMemberAsync(memberId, BookingStatus.Active, ct);
-
-        var cancelled = 0;
-        foreach (var booking in activeBookings.Where(b => b.ClassStart > now))
-        {
-            booking.Cancel(CancellationReason.MemberDeleted, now);
-            await _repository.UpdateAsync(booking, ct);
-            await _repository.ReleaseSeatAsync(booking.ClassId, ct);
-            cancelled++;
-        }
-
-        return cancelled;
     }
 }

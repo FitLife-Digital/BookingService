@@ -11,6 +11,17 @@ Booking-konteksten i FitLife Digital (kernedomæne): medlemmers reservationer p�
 | `secret/mongodb` → `ConnectionString` | Vault | MongoDB-adgang. Fx `mongodb://admin:<MONGO_PASSWORD>@mongodb:27017/?authSource=admin` (i Docker-netværket) eller `...@localhost:27017/...` (lokalt) |
 | `MONGODB_CONNECTION_STRING` | Miljøvariabel | Reserve, hvis `secret/mongodb` ikke findes i Vault (lokal udvikling) |
 | `MONGODB_DATABASE` | Miljøvariabel | Valgfri, standard er `BookingDb` |
+| `RabbitMQ__ConnectionString` | Miljøvariabel | Fx `amqp://guest:guest@rabbitmq:5672`. Samme navn som i MemberService. Mangler den, starter MemberDeleted-lytteren ikke |
+| `RabbitMQ:Exchange`, `RoutingKey`, `Queue` | appsettings.json | `fitlife.members` / `member.deleted` / `booking.member-deleted` |
+
+## MemberDeleted (BR11)
+
+BookingService lytter på `MemberDeleted` fra MemberService via sin egen holdbare kø `booking.member-deleted` og annullerer medlemmets fremtidige bookinger (ADR 003).
+
+- Gyldig besked: behandles og fjernes fra køen (ack)
+- Ugyldig besked (forkert format, ukendt version, ugyldigt id): afvises og fjernes, så den ikke blokerer køen
+- Midlertidig fejl (fx database nede): lægges tilbage i køen og prøves igen efter 5 sekunder
+- MemberService sender med `mandatory: true`. Køen skal derfor findes, før der slettes medlemmer. Den oprettes, første gang BookingService starter
 
 ### Læg MongoDB-hemmeligheden i Vault
 

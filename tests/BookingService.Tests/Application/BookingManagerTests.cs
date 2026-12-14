@@ -241,36 +241,4 @@ public class BookingManagerTests
 
         Assert.Equal(0, availability.AvailableSpots);
     }
-
-    // ---------------------------------------------------------------- MemberDeleted-event
-
-    [Fact]
-    public async Task HandleMemberDeleted_CancelsFutureBookingsAndReleasesSeats() // BR11
-    {
-        var future1 = ExistingBooking(MemberId, TimeSpan.FromHours(2));
-        var future2 = ExistingBooking(MemberId, TimeSpan.FromDays(1));
-        var past = ExistingBooking(MemberId, TimeSpan.FromHours(-3));
-        _repo.Setup(r => r.GetByMemberAsync(MemberId, BookingStatus.Active, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Booking> { future1, future2, past });
-
-        var cancelled = await _sut.HandleMemberDeletedAsync(MemberId);
-
-        Assert.Equal(2, cancelled);
-        Assert.Equal(CancellationReason.MemberDeleted, future1.CancellationReason);
-        Assert.Equal(CancellationReason.MemberDeleted, future2.CancellationReason);
-        Assert.True(past.IsActive); // historik bevares
-        _repo.Verify(r => r.ReleaseSeatAsync(ClassId, It.IsAny<CancellationToken>()), Times.Exactly(2));
-    }
-
-    [Fact]
-    public async Task HandleMemberDeleted_NoBookings_DoesNothing() // idempotens: samme event modtaget to gange
-    {
-        _repo.Setup(r => r.GetByMemberAsync(MemberId, BookingStatus.Active, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Booking>());
-
-        var cancelled = await _sut.HandleMemberDeletedAsync(MemberId);
-
-        Assert.Equal(0, cancelled);
-        _repo.Verify(r => r.UpdateAsync(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
 }
