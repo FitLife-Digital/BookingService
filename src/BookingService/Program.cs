@@ -76,7 +76,7 @@ builder.Services
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             ValidIssuer = myIssuer,
-            ValidAudience = "http://localhost",
+            ValidAudience = "fitlife-api",
             IssuerSigningKey =
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(mySecret))
         };
