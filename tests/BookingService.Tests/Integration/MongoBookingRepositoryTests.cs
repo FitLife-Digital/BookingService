@@ -96,6 +96,27 @@ public class MongoBookingRepositoryTests
         Assert.Equal(2, all.Count);
     }
 
+    [Fact]
+    public async Task GetByClass_FiltersOnClassAndStatus()
+    {
+        var repo = await NewRepositoryAsync();
+        var member1 = NewBooking(memberId: "member-1", classId: "class-a");
+        var member2 = NewBooking(memberId: "member-2", classId: "class-a");
+        var otherClass = NewBooking(memberId: "member-1", classId: "class-b");
+        await repo.TryInsertAsync(member1);
+        await repo.TryInsertAsync(member2);
+        await repo.TryInsertAsync(otherClass);
+        member2.Cancel(CancellationReason.MemberCancelled, Now);
+        await repo.UpdateAsync(member2);
+
+        var activeOnClassA = await repo.GetByClassAsync("class-a", BookingStatus.Active);
+        var allOnClassA = await repo.GetByClassAsync("class-a", status: null);
+
+        Assert.Single(activeOnClassA);
+        Assert.Equal("member-1", activeOnClassA[0].MemberId);
+        Assert.Equal(2, allOnClassA.Count);
+    }
+
     // ---------------------------------------------------------------- BR05: dobbeltbooking
 
     [Fact]

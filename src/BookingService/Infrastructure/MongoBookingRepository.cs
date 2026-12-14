@@ -87,6 +87,16 @@ public class MongoBookingRepository : IBookingRepository
         return await _bookings.Find(filter).SortBy(b => b.ClassStart).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<Booking>> GetByClassAsync(string classId, BookingStatus? status,
+        CancellationToken ct = default)
+    {
+        var filter = Builders<Booking>.Filter.Eq(b => b.ClassId, classId);
+        if (status.HasValue)
+            filter &= Builders<Booking>.Filter.Eq(b => b.Status, status.Value);
+
+        return await _bookings.Find(filter).SortBy(b => b.CreatedAt).ToListAsync(ct);
+    }
+
     public async Task<bool> TryInsertAsync(Booking booking, CancellationToken ct = default)
     {
         try

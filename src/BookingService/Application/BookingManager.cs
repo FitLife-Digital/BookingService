@@ -7,6 +7,8 @@ public interface IBookingManager
     Task<Booking> CreateBookingAsync(string memberId, string classId, CancellationToken ct = default);
     Task<Booking> CancelBookingAsync(string bookingId, string requesterMemberId, bool requesterIsAdmin, CancellationToken ct = default);
     Task<IReadOnlyList<Booking>> GetMyBookingsAsync(string memberId, BookingStatus? status = BookingStatus.Active, CancellationToken ct = default);
+    Task<Booking> GetBookingAsync(string bookingId, string requesterMemberId, bool requesterCanSeeAll, CancellationToken ct = default);
+    Task<IReadOnlyList<Booking>> GetBookingsForClassAsync(string classId, BookingStatus? status, CancellationToken ct = default);
     Task<Availability> GetAvailabilityAsync(string classId, CancellationToken ct = default);
     Task<int> HandleMemberDeletedAsync(string memberId, CancellationToken ct = default);
 }
@@ -101,6 +103,27 @@ public class BookingManager : IBookingManager
     public Task<IReadOnlyList<Booking>> GetMyBookingsAsync(string memberId,
         BookingStatus? status = BookingStatus.Active, CancellationToken ct = default)
         => _repository.GetByMemberAsync(memberId, status, ct);
+
+    /// <summary>
+    /// Henter én booking. Et medlem må kun se sine egne bookinger.
+    /// Trænere og admins (requesterCanSeeAll) må se alle.
+    /// </summary>
+    public async Task<Booking> GetBookingAsync(string bookingId, string requesterMemberId,
+        bool requesterCanSeeAll, CancellationToken ct = default)
+    {
+        var booking = await _repository.GetByIdAsync(bookingId, ct)
+            ?? throw new BookingRuleException(BookingErrorCode.BookingNotFound, "Bookingen findes ikke.");
+
+        if (!requesterCanSeeAll && booking.MemberId != requesterMemberId)
+            throw new BookingRuleException(BookingErrorCode.NotYourBooking, "Det er ikke din booking.");
+
+        return booking;
+    }
+
+    /// <summary>Deltagerliste for et hold (trænere og admins).</summary>
+    public Task<IReadOnlyList<Booking>> GetBookingsForClassAsync(string classId, BookingStatus? status,
+        CancellationToken ct = default)
+        => _repository.GetByClassAsync(classId, status, ct);
 
     public async Task<Availability> GetAvailabilityAsync(string classId, CancellationToken ct = default)
     {
