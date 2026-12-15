@@ -14,6 +14,7 @@ namespace BookingService.Tests.Controllers;
 /// Unit tests af BookingsController. BookingManager er mocket, så det kun er controllerens
 /// eget ansvar, der testes: læse tokenet, kalde manageren og oversætte fejl til HTTP-svar.
 /// </summary>
+[TestClass]
 public class BookingsControllerTests
 {
     private const string MemberId = "member-1";
@@ -46,27 +47,29 @@ public class BookingsControllerTests
 
     private static ProblemDetails AssertProblem(IActionResult? result, int expectedStatus, string expectedCode)
     {
-        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result);
-        Assert.Equal(expectedStatus, objectResult.StatusCode);
-        var problem = Assert.IsType<ProblemDetails>(objectResult.Value);
-        Assert.Equal(expectedCode, problem.Extensions["code"]);
+        Assert.IsInstanceOfType<ObjectResult>(result);
+        var objectResult = (ObjectResult)result!;
+        Assert.AreEqual(expectedStatus, objectResult.StatusCode);
+        Assert.IsInstanceOfType<ProblemDetails>(objectResult.Value);
+        var problem = (ProblemDetails)objectResult.Value!;
+        Assert.AreEqual(expectedCode, problem.Extensions["code"]);
         return problem;
     }
 
     // ---------------------------------------------------------------- Sikkerhed (BR01)
 
-    [Fact]
+    [TestMethod]
     public void Controller_RequiresAuthorization() // BR01
     {
         var attributes = typeof(BookingsController).GetCustomAttributes(typeof(AuthorizeAttribute), true);
 
-        Assert.NotEmpty(attributes);
+        Assert.IsTrue(attributes.Length > 0);
     }
 
-    [Theory]
-    [InlineData(nameof(BookingsController.Create), "Member")]
-    [InlineData(nameof(BookingsController.GetMine), "Member")]
-    [InlineData(nameof(BookingsController.GetForClass), "Trainer,Admin")]
+    [TestMethod]
+    [DataRow(nameof(BookingsController.Create), "Member")]
+    [DataRow(nameof(BookingsController.GetMine), "Member")]
+    [DataRow(nameof(BookingsController.GetForClass), "Trainer,Admin")]
     public void Endpoint_RequiresRole(string methodName, string expectedRoles)
     {
         var method = typeof(BookingsController).GetMethod(methodName)!;
@@ -74,12 +77,12 @@ public class BookingsControllerTests
             .Cast<AuthorizeAttribute>()
             .Single();
 
-        Assert.Equal(expectedRoles, authorize.Roles);
+        Assert.AreEqual(expectedRoles, authorize.Roles);
     }
 
     // ---------------------------------------------------------------- POST /api/bookings
 
-    [Fact]
+    [TestMethod]
     public async Task Create_Success_Returns201WithBooking()
     {
         _manager.Setup(m => m.CreateBookingAsync(MemberId, ClassId, It.IsAny<CancellationToken>()))
@@ -88,14 +91,17 @@ public class BookingsControllerTests
 
         var result = await controller.Create(new CreateBookingRequest(ClassId));
 
-        var created = Assert.IsType<CreatedAtActionResult>(result.Result);
-        Assert.Equal(nameof(BookingsController.GetById), created.ActionName);
-        var body = Assert.IsType<BookingResponse>(created.Value);
-        Assert.Equal("b1", body.Id);
-        Assert.Equal("Active", body.Status);
+        Assert.IsInstanceOfType<CreatedAtActionResult>(result.Result);
+
+        var created = (CreatedAtActionResult)result.Result!;
+        Assert.AreEqual(nameof(BookingsController.GetById), created.ActionName);
+        Assert.IsInstanceOfType<BookingResponse>(created.Value);
+        var body = (BookingResponse)created.Value!;
+        Assert.AreEqual("b1", body.Id);
+        Assert.AreEqual("Active", body.Status);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Create_UsesMemberIdFromToken() // BR01: man kan ikke booke for andre
     {
         _manager.Setup(m => m.CreateBookingAsync(It.IsAny<string>(), ClassId, It.IsAny<CancellationToken>()))
@@ -107,7 +113,7 @@ public class BookingsControllerTests
         _manager.Verify(m => m.CreateBookingAsync("member-from-token", ClassId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Create_TokenWithoutMemberId_Returns403()
     {
         var controller = CreateController(memberId: null, "Member");
@@ -118,12 +124,12 @@ public class BookingsControllerTests
         _manager.Verify(m => m.CreateBookingAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Theory]
-    [InlineData(BookingErrorCode.MembershipInactive, 403, "MEMBERSHIP_INACTIVE")] // BR02
-    [InlineData(BookingErrorCode.ClassNotFound, 404, "CLASS_NOT_FOUND")]         // BR03
-    [InlineData(BookingErrorCode.ClassFull, 409, "CLASS_FULL")]                  // BR04, BR10
-    [InlineData(BookingErrorCode.AlreadyBooked, 409, "ALREADY_BOOKED")]          // BR05
-    [InlineData(BookingErrorCode.ClassStarted, 409, "CLASS_STARTED")]            // BR07
+    [TestMethod]
+    [DataRow(BookingErrorCode.MembershipInactive, 403, "MEMBERSHIP_INACTIVE")] // BR02
+    [DataRow(BookingErrorCode.ClassNotFound, 404, "CLASS_NOT_FOUND")]         // BR03
+    [DataRow(BookingErrorCode.ClassFull, 409, "CLASS_FULL")]                  // BR04, BR10
+    [DataRow(BookingErrorCode.AlreadyBooked, 409, "ALREADY_BOOKED")]          // BR05
+    [DataRow(BookingErrorCode.ClassStarted, 409, "CLASS_STARTED")]            // BR07
     public async Task Create_BusinessRuleViolation_ReturnsProblemWithCode(
         BookingErrorCode errorCode, int expectedStatus, string expectedCode)
     {
@@ -138,7 +144,7 @@ public class BookingsControllerTests
 
     // ---------------------------------------------------------------- GET /api/bookings/me
 
-    [Fact]
+    [TestMethod]
     public async Task GetMine_ReturnsActiveBookingsByDefault()
     {
         _manager.Setup(m => m.GetMyBookingsAsync(MemberId, BookingStatus.Active, It.IsAny<CancellationToken>()))
@@ -147,14 +153,17 @@ public class BookingsControllerTests
 
         var result = await controller.GetMine(status: null);
 
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var body = Assert.IsType<List<BookingResponse>>(ok.Value);
-        Assert.Equal(2, body.Count);
+        Assert.IsInstanceOfType<OkObjectResult>(result.Result);
+
+        var ok = (OkObjectResult)result.Result!;
+        Assert.IsInstanceOfType<List<BookingResponse>>(ok.Value);
+        var body = (List<BookingResponse>)ok.Value!;
+        Assert.AreEqual(2, body.Count);
     }
 
     // ---------------------------------------------------------------- GET /api/bookings?classId=
 
-    [Fact]
+    [TestMethod]
     public async Task GetForClass_ReturnsParticipants()
     {
         _manager.Setup(m => m.GetBookingsForClassAsync(ClassId, null, It.IsAny<CancellationToken>()))
@@ -163,13 +172,16 @@ public class BookingsControllerTests
 
         var result = await controller.GetForClass(ClassId, status: null);
 
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Single(Assert.IsType<List<BookingResponse>>(ok.Value));
+        Assert.IsInstanceOfType<OkObjectResult>(result.Result);
+
+        var ok = (OkObjectResult)result.Result!;
+        Assert.IsInstanceOfType<List<BookingResponse>>(ok.Value);
+        Assert.AreEqual(1, ((List<BookingResponse>)ok.Value!).Count);
     }
 
     // ---------------------------------------------------------------- GET /api/bookings/{id}
 
-    [Fact]
+    [TestMethod]
     public async Task GetById_AsMember_PassesMemberIdAndCannotSeeAll()
     {
         _manager.Setup(m => m.GetBookingAsync("b1", MemberId, false, It.IsAny<CancellationToken>()))
@@ -178,12 +190,12 @@ public class BookingsControllerTests
 
         var result = await controller.GetById("b1");
 
-        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.IsInstanceOfType<OkObjectResult>(result.Result);
     }
 
-    [Theory]
-    [InlineData("Trainer")]
-    [InlineData("Admin")]
+    [TestMethod]
+    [DataRow("Trainer")]
+    [DataRow("Admin")]
     public async Task GetById_AsTrainerOrAdmin_CanSeeAll(string role)
     {
         _manager.Setup(m => m.GetBookingAsync("b1", It.IsAny<string>(), true, It.IsAny<CancellationToken>()))
@@ -192,10 +204,10 @@ public class BookingsControllerTests
 
         var result = await controller.GetById("b1");
 
-        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.IsInstanceOfType<OkObjectResult>(result.Result);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetById_SomeoneElsesBooking_Returns403()
     {
         _manager.Setup(m => m.GetBookingAsync("b1", MemberId, false, It.IsAny<CancellationToken>()))
@@ -207,7 +219,7 @@ public class BookingsControllerTests
         AssertProblem(result.Result, StatusCodes.Status403Forbidden, "NOT_YOUR_BOOKING");
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetById_NotFound_Returns404()
     {
         _manager.Setup(m => m.GetBookingAsync("missing", MemberId, false, It.IsAny<CancellationToken>()))
@@ -221,7 +233,7 @@ public class BookingsControllerTests
 
     // ---------------------------------------------------------------- POST /api/bookings/{id}/cancel
 
-    [Fact]
+    [TestMethod]
     public async Task Cancel_OwnBooking_Returns200WithCancelledBooking() // BR06, BR11
     {
         var booking = NewBooking();
@@ -232,13 +244,16 @@ public class BookingsControllerTests
 
         var result = await controller.Cancel("b1");
 
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var body = Assert.IsType<BookingResponse>(ok.Value);
-        Assert.Equal("Cancelled", body.Status);
-        Assert.Equal("MemberCancelled", body.CancellationReason);
+        Assert.IsInstanceOfType<OkObjectResult>(result.Result);
+
+        var ok = (OkObjectResult)result.Result!;
+        Assert.IsInstanceOfType<BookingResponse>(ok.Value);
+        var body = (BookingResponse)ok.Value!;
+        Assert.AreEqual("Cancelled", body.Status);
+        Assert.AreEqual("MemberCancelled", body.CancellationReason);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Cancel_AsAdmin_PassesIsAdmin()
     {
         _manager.Setup(m => m.CancelBookingAsync("b1", It.IsAny<string>(), true, It.IsAny<CancellationToken>()))
@@ -250,11 +265,11 @@ public class BookingsControllerTests
         _manager.Verify(m => m.CancelBookingAsync("b1", It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Theory]
-    [InlineData(BookingErrorCode.ClassStarted, 409, "CLASS_STARTED")]         // BR06
-    [InlineData(BookingErrorCode.AlreadyCancelled, 409, "ALREADY_CANCELLED")]
-    [InlineData(BookingErrorCode.NotYourBooking, 403, "NOT_YOUR_BOOKING")]
-    [InlineData(BookingErrorCode.BookingNotFound, 404, "BOOKING_NOT_FOUND")]
+    [TestMethod]
+    [DataRow(BookingErrorCode.ClassStarted, 409, "CLASS_STARTED")]         // BR06
+    [DataRow(BookingErrorCode.AlreadyCancelled, 409, "ALREADY_CANCELLED")]
+    [DataRow(BookingErrorCode.NotYourBooking, 403, "NOT_YOUR_BOOKING")]
+    [DataRow(BookingErrorCode.BookingNotFound, 404, "BOOKING_NOT_FOUND")]
     public async Task Cancel_RuleViolation_ReturnsProblemWithCode(
         BookingErrorCode errorCode, int expectedStatus, string expectedCode)
     {
@@ -269,7 +284,7 @@ public class BookingsControllerTests
 
     // ---------------------------------------------------------------- GET /api/bookings/classes/{id}/availability
 
-    [Fact]
+    [TestMethod]
     public async Task GetAvailability_Returns200()
     {
         _manager.Setup(m => m.GetAvailabilityAsync(ClassId, It.IsAny<CancellationToken>()))
@@ -278,12 +293,15 @@ public class BookingsControllerTests
 
         var result = await controller.GetAvailability(ClassId);
 
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var body = Assert.IsType<AvailabilityResponse>(ok.Value);
-        Assert.Equal(8, body.AvailableSpots);
+        Assert.IsInstanceOfType<OkObjectResult>(result.Result);
+
+        var ok = (OkObjectResult)result.Result!;
+        Assert.IsInstanceOfType<AvailabilityResponse>(ok.Value);
+        var body = (AvailabilityResponse)ok.Value!;
+        Assert.AreEqual(8, body.AvailableSpots);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetAvailability_ClassNotFound_Returns404()
     {
         _manager.Setup(m => m.GetAvailabilityAsync("missing", It.IsAny<CancellationToken>()))
@@ -297,13 +315,13 @@ public class BookingsControllerTests
 
     // ---------------------------------------------------------------- Fejlkoder
 
-    [Fact]
+    [TestMethod]
     public void MapError_EveryErrorCodeHasAContractCode()
     {
         foreach (var code in Enum.GetValues<BookingErrorCode>())
         {
             var (_, contractCode, _) = BookingsController.MapError(code);
-            Assert.NotEqual("BOOKING_RULE_VIOLATION", contractCode);
+            Assert.AreNotEqual("BOOKING_RULE_VIOLATION", contractCode);
         }
     }
 }

@@ -37,4 +37,4 @@ dotnet test
 ```
 
 - **Unit tests** (`Domain/`, `Application/`) bruger Moq og kræver intet andet
-- **Integrationstests** (`Integration/`) starter en rigtig MongoDB med Testcontainers og kræver, at Docker Desktop kører. Kør kun unit tests med `dotnet test --filter "Category!=Integration"`
+- **Integrationstests** (`Integration/`) starter en rigtig MongoDB med Testcontainers og kræver, at Docker Desktop kører. Kør kun unit tests med `dotnet test --filter "TestCategory!=Integration"`

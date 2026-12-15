@@ -12,7 +12,7 @@ using Testcontainers.RabbitMq;
 namespace BookingService.Tests.Integration;
 
 /// <summary>Starter én rigtig RabbitMQ i Docker til integrationstestene.</summary>
-public class RabbitMqFixture : IAsyncLifetime
+public class RabbitMqFixture
 {
     private readonly RabbitMqContainer _container = new RabbitMqBuilder("rabbitmq:4-management").Build();
 
@@ -27,21 +27,30 @@ public class RabbitMqFixture : IAsyncLifetime
 /// Hele kæden for BR11 mod rigtig RabbitMQ og MongoDB: en MemberDeleted-besked sendes præcis
 /// som MemberService gør, og BookingService annullerer medlemmets booking og frigiver pladsen.
 /// </summary>
-[Collection(MongoDbCollection.Name)]
-[Trait("Category", "Integration")]
-public class MemberDeletedConsumerTests : IClassFixture<RabbitMqFixture>
+[TestClass]
+[TestCategory("Integration")]
+public class MemberDeletedConsumerTests
 {
     private const string MemberId = "6750c0f1a2b3c4d5e6f70822";
     private const string ClassId = "class-1";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
-    private readonly MongoDbFixture _mongo;
-    private readonly RabbitMqFixture _rabbit;
+    private static MongoDbFixture _mongo = null!;
+    private static RabbitMqFixture _rabbit = null!;
 
-    public MemberDeletedConsumerTests(MongoDbFixture mongo, RabbitMqFixture rabbit)
+    [ClassInitialize]
+    public static async Task ClassInitialize(TestContext _)
     {
-        _mongo = mongo;
-        _rabbit = rabbit;
+        _mongo = await MongoDbFixture.GetAsync();
+        _rabbit = new RabbitMqFixture();
+        await _rabbit.InitializeAsync();
+    }
+
+    [ClassCleanup]
+    public static async Task ClassCleanup()
+    {
+        if (_rabbit is not null)
+            await _rabbit.DisposeAsync();
     }
 
     private RabbitMqSettings Settings(string queue) => new()
@@ -108,7 +117,7 @@ public class MemberDeletedConsumerTests : IClassFixture<RabbitMqFixture>
     private static Booking FutureBooking(string memberId) =>
         Booking.Create(memberId, ClassId, "Spinning", DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow);
 
-    [Fact]
+    [TestMethod]
     public async Task MemberDeletedMessage_CancelsBookingAndReleasesSeat() // BR11, hele kæden
     {
         var settings = Settings("test-cancel");
@@ -125,8 +134,8 @@ public class MemberDeletedConsumerTests : IClassFixture<RabbitMqFixture>
                 (await repository.GetByIdAsync(booking.Id))!.Status == BookingStatus.Cancelled);
 
             var cancelled = await repository.GetByIdAsync(booking.Id);
-            Assert.Equal(CancellationReason.MemberDeleted, cancelled!.CancellationReason);
-            Assert.Equal(0, await repository.GetBookedCountAsync(ClassId));
+            Assert.AreEqual(CancellationReason.MemberDeleted, cancelled!.CancellationReason);
+            Assert.AreEqual(0, await repository.GetBookedCountAsync(ClassId));
         }
         finally
         {
@@ -134,7 +143,7 @@ public class MemberDeletedConsumerTests : IClassFixture<RabbitMqFixture>
         }
     }
 
-    [Fact]
+    [TestMethod]
     public async Task InvalidMessage_IsRejectedAndNextMessageIsStillProcessed() // poison message
     {
         var settings = Settings("test-poison");
@@ -158,7 +167,7 @@ public class MemberDeletedConsumerTests : IClassFixture<RabbitMqFixture>
         }
     }
 
-    [Fact]
+    [TestMethod]
     public async Task MessageSentWhileServiceIsDown_IsProcessedAfterRestart() // resiliens: holdbar kø
     {
         var settings = Settings("test-restart");

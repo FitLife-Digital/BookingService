@@ -11,6 +11,7 @@ namespace BookingService.Tests.Messaging;
 /// Unit tests af læsning og validering af MemberDeleted-beskeder (uden RabbitMQ).
 /// Beskederne bygges i samme format, som MemberService sender (camelCase JSON).
 /// </summary>
+[TestClass]
 public class MemberDeletedMessageProcessorTests
 {
     private const string ValidMemberId = "6750c0f1a2b3c4d5e6f70822";
@@ -45,18 +46,18 @@ public class MemberDeletedMessageProcessorTests
         return JsonSerializer.SerializeToUtf8Bytes(message);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task ValidMessage_CallsHandlerAndAcks() // BR11
     {
         _handler.Setup(h => h.HandleAsync(ValidMemberId, It.IsAny<CancellationToken>())).ReturnsAsync(2);
 
         var outcome = await _sut.ProcessAsync(Message());
 
-        Assert.Equal(MessageOutcome.Ack, outcome);
+        Assert.AreEqual(MessageOutcome.Ack, outcome);
         _handler.Verify(h => h.HandleAsync(ValidMemberId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task ExampleFromContract_IsAccepted()
     {
         // Eksemplet fra fitlife-docs/contracts/events/examples/member-deleted.example.json
@@ -74,68 +75,68 @@ public class MemberDeletedMessageProcessorTests
 
         var outcome = await _sut.ProcessAsync(Encoding.UTF8.GetBytes(json));
 
-        Assert.Equal(MessageOutcome.Ack, outcome);
+        Assert.AreEqual(MessageOutcome.Ack, outcome);
     }
 
-    [Theory]
-    [InlineData("ikke json")]
-    [InlineData("")]
-    [InlineData("null")]
+    [TestMethod]
+    [DataRow("ikke json")]
+    [DataRow("")]
+    [DataRow("null")]
     public async Task InvalidJson_IsRejectedWithoutCallingHandler(string body) // poison message
     {
         var outcome = await _sut.ProcessAsync(Encoding.UTF8.GetBytes(body));
 
-        Assert.Equal(MessageOutcome.Reject, outcome);
+        Assert.AreEqual(MessageOutcome.Reject, outcome);
         _handler.Verify(h => h.HandleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task WrongEventType_IsRejected()
     {
         var outcome = await _sut.ProcessAsync(Message(eventType: "MemberCreated"));
 
-        Assert.Equal(MessageOutcome.Reject, outcome);
+        Assert.AreEqual(MessageOutcome.Reject, outcome);
     }
 
-    [Theory]
-    [InlineData("2.0.0")]
-    [InlineData(null)]
+    [TestMethod]
+    [DataRow("2.0.0")]
+    [DataRow((string?)null)]
     public async Task UnsupportedEventVersion_IsRejected(string? version) // versionering, jf. kontrakten
     {
         var outcome = await _sut.ProcessAsync(Message(eventVersion: version));
 
-        Assert.Equal(MessageOutcome.Reject, outcome);
+        Assert.AreEqual(MessageOutcome.Reject, outcome);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task NewerMinorVersion_IsAccepted() // 1.1.0 = nye valgfrie felter, stadig kompatibel
     {
         var outcome = await _sut.ProcessAsync(Message(eventVersion: "1.1.0"));
 
-        Assert.Equal(MessageOutcome.Ack, outcome);
+        Assert.AreEqual(MessageOutcome.Ack, outcome);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task MissingData_IsRejected()
     {
         var outcome = await _sut.ProcessAsync(Message(includeData: false));
 
-        Assert.Equal(MessageOutcome.Reject, outcome);
+        Assert.AreEqual(MessageOutcome.Reject, outcome);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("abc")]
-    [InlineData("6750C0F1A2B3C4D5E6F70822")] // store bogstaver: ikke et ObjectId-format
+    [TestMethod]
+    [DataRow((string?)null)]
+    [DataRow("abc")]
+    [DataRow("6750C0F1A2B3C4D5E6F70822")] // store bogstaver: ikke et ObjectId-format
     public async Task InvalidMemberId_IsRejected(string? memberId)
     {
         var outcome = await _sut.ProcessAsync(Message(memberId: memberId));
 
-        Assert.Equal(MessageOutcome.Reject, outcome);
+        Assert.AreEqual(MessageOutcome.Reject, outcome);
         _handler.Verify(h => h.HandleAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task HandlerFails_IsRetried() // midlertidig fejl, fx database nede
     {
         _handler.Setup(h => h.HandleAsync(ValidMemberId, It.IsAny<CancellationToken>()))
@@ -143,6 +144,6 @@ public class MemberDeletedMessageProcessorTests
 
         var outcome = await _sut.ProcessAsync(Message());
 
-        Assert.Equal(MessageOutcome.Retry, outcome);
+        Assert.AreEqual(MessageOutcome.Retry, outcome);
     }
 }
