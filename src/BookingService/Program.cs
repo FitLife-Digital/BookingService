@@ -79,7 +79,7 @@ builder.Services
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
             ValidIssuer = myIssuer,
-            ValidAudience = "http://localhost",
+            ValidAudience = "fitlife-api",
             IssuerSigningKey =
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(mySecret))
         };
@@ -102,5 +102,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
 
 app.Run();
