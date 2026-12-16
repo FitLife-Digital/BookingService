@@ -12,6 +12,7 @@
     <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
     <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
     <PackageReference Include="NLog" Version="6.2.2" />
+    <PackageReference Include="NLog.Targets.Loki" Version="2.7.2" />
     <PackageReference Include="NLog.Web.AspNetCore" Version="6.3.0" />
     <PackageReference Include="RabbitMQ.Client" Version="7.3.0" />
     <PackageReference Include="VaultSharp" Version="1.17.5.1" />
