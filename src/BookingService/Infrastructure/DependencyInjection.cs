@@ -32,6 +32,24 @@ public static class DependencyInjection
     }
 }
 
+public static class MessagingDependencyInjection
+{
+    /// <summary>
+    /// Registrerer MemberDeleted-lytteren (BR11). Kaldes fra Program.cs med én linje:
+    /// builder.Services.AddMemberDeletedConsumer(builder.Configuration);
+    /// Connection string sættes med miljøvariablen RabbitMQ__ConnectionString (samme som MemberService).
+    /// </summary>
+    public static IServiceCollection AddMemberDeletedConsumer(this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.Configure<Messaging.RabbitMqSettings>(configuration.GetSection(Messaging.RabbitMqSettings.SectionName));
+        services.AddSingleton<Application.IMemberDeletedHandler, Application.MemberDeletedHandler>();
+        services.AddSingleton<Messaging.MemberDeletedMessageProcessor>();
+        services.AddHostedService<Messaging.MemberDeletedConsumer>();
+        return services;
+    }
+}
+
 /// <summary>Opretter MongoDB-indexes ved opstart, så BR05 er beskyttet fra første request.</summary>
 public class MongoIndexInitializer : IHostedService
 {
