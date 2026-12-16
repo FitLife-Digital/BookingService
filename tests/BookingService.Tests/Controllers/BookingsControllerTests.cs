@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace BookingService.Tests.Controllers;
 
@@ -32,7 +33,7 @@ public class BookingsControllerTests
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
         var user = new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Test"));
-        return new BookingsController(_manager.Object)
+        return new BookingsController(_manager.Object, NullLogger<BookingsController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = user } }
         };

@@ -9,8 +9,21 @@ using VaultSharp;
 using VaultSharp.Core;
 using VaultSharp.V1.AuthMethods.Token;
 using VaultSharp.V1.Commons;
+using NLog;
+using NLog.Web;
+
+// Initialize NLog
+var logger = NLog.LogManager.Setup()
+    .LoadConfigurationFromAppSettings()
+    .GetCurrentClassLogger();
+
+logger.Info("Starting BookingService");
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Configure NLog
+builder.Logging.ClearProviders();
+builder.Host.UseNLog();
 
 // Connect to Vault
 var httpClientHandler = new HttpClientHandler();
