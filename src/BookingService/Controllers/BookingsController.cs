@@ -20,10 +20,14 @@ public class BookingsController : ControllerBase
     public const string MemberIdClaim = "memberId";
 
     private readonly IBookingManager _bookingManager;
+    private readonly ILogger<BookingsController> _logger;
 
-    public BookingsController(IBookingManager bookingManager)
+    public BookingsController(
+        IBookingManager bookingManager,
+        ILogger<BookingsController> logger)
     {
         _bookingManager = bookingManager;
+        _logger = logger;
     }
 
     /// <summary>Book en plads på et hold (Member).</summary>
@@ -39,6 +43,9 @@ public class BookingsController : ControllerBase
         try
         {
             var booking = await _bookingManager.CreateBookingAsync(memberId, request.ClassId);
+
+            _logger.LogInformation("Booking created successfully");
+
             return CreatedAtAction(nameof(GetById), new { bookingId = booking.Id }, BookingResponse.From(booking));
         }
         catch (BookingRuleException ex)
@@ -99,6 +106,9 @@ public class BookingsController : ControllerBase
         try
         {
             var booking = await _bookingManager.CancelBookingAsync(bookingId, GetMemberId() ?? string.Empty, isAdmin);
+
+            _logger.LogInformation("Booking cancelled successfully");
+
             return Ok(BookingResponse.From(booking));
         }
         catch (BookingRuleException ex)
@@ -147,6 +157,9 @@ public class BookingsController : ControllerBase
     private ObjectResult ToProblem(BookingRuleException ex)
     {
         var (status, code, title) = MapError(ex.Code);
+
+        _logger.LogWarning("Booking rule violation: {Code}", code);
+
         var problem = new ProblemDetails
         {
             Type = $"https://fitlife.dk/errors/{code.ToLowerInvariant().Replace('_', '-')}",
@@ -160,6 +173,8 @@ public class BookingsController : ControllerBase
 
     private ObjectResult MissingMemberId()
     {
+        _logger.LogWarning("Token is missing memberId");
+
         var problem = new ProblemDetails
         {
             Type = "https://fitlife.dk/errors/member-id-missing",
@@ -173,6 +188,8 @@ public class BookingsController : ControllerBase
 
     private ObjectResult ValidationError(string message)
     {
+        _logger.LogWarning("Invalid booking request");
+
         var problem = new ProblemDetails
         {
             Title = "Ugyldig request",
