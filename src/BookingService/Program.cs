@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text;
+using BookingService.Application;
 using BookingService.Infrastructure;
+using BookingService.Infrastructure.Http;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using VaultSharp;
@@ -65,6 +67,12 @@ builder.Services.AddBookingPersistence(
 
 // RabbitMQ: lytter på MemberDeleted fra MemberService (BR11)
 builder.Services.AddMemberDeletedConsumer(builder.Configuration);
+
+// HttpClients til ClassService og MemberService (BR02, BR03). JWT sendes videre i kaldene.
+builder.Services.AddServiceClients(builder.Configuration);
+
+// Bookingprocessen, som BookingsController bruger
+builder.Services.AddScoped<IBookingManager, BookingManager>();
 
 // Add services to the container.
 
