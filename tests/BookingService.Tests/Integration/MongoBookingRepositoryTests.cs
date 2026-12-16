@@ -7,17 +7,18 @@ namespace BookingService.Tests.Integration;
 /// Integrationstests af MongoBookingRepository mod en rigtig MongoDB.
 /// Her testes det, som unit tests med Moq ikke kan: at databasen selv håndhæver BR05 og BR10.
 /// </summary>
-[Collection(MongoDbCollection.Name)]
-[Trait("Category", "Integration")]
+[TestClass]
+[TestCategory("Integration")]
 public class MongoBookingRepositoryTests
 {
     private const string MemberId = "member-1";
     private const string ClassId = "class-1";
     private static readonly DateTimeOffset Now = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
 
-    private readonly MongoDbFixture _fixture;
+    private static MongoDbFixture _fixture = null!;
 
-    public MongoBookingRepositoryTests(MongoDbFixture fixture) => _fixture = fixture;
+    [ClassInitialize]
+    public static async Task ClassInitialize(TestContext _) => _fixture = await MongoDbFixture.GetAsync();
 
     private async Task<MongoBookingRepository> NewRepositoryAsync()
     {
@@ -31,35 +32,35 @@ public class MongoBookingRepositoryTests
 
     // ---------------------------------------------------------------- Gem og hent
 
-    [Fact]
+    [TestMethod]
     public async Task Insert_ThenGetById_ReturnsSameBooking()
     {
         var repo = await NewRepositoryAsync();
         var booking = NewBooking();
 
-        Assert.True(await repo.TryInsertAsync(booking));
-        Assert.False(string.IsNullOrEmpty(booking.Id)); // MongoDB har givet den et id
+        Assert.IsTrue(await repo.TryInsertAsync(booking));
+        Assert.IsFalse(string.IsNullOrEmpty(booking.Id)); // MongoDB har givet den et id
 
         var loaded = await repo.GetByIdAsync(booking.Id);
 
-        Assert.NotNull(loaded);
-        Assert.Equal(MemberId, loaded.MemberId);
-        Assert.Equal(ClassId, loaded.ClassId);
-        Assert.Equal("Spinning", loaded.ClassName);
-        Assert.Equal(Now.AddHours(5), loaded.ClassStart);
-        Assert.Equal(BookingStatus.Active, loaded.Status);
-        Assert.Null(loaded.CancellationReason);
+        Assert.IsNotNull(loaded);
+        Assert.AreEqual(MemberId, loaded.MemberId);
+        Assert.AreEqual(ClassId, loaded.ClassId);
+        Assert.AreEqual("Spinning", loaded.ClassName);
+        Assert.AreEqual(Now.AddHours(5), loaded.ClassStart);
+        Assert.AreEqual(BookingStatus.Active, loaded.Status);
+        Assert.IsNull(loaded.CancellationReason);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetById_InvalidId_ReturnsNull()
     {
         var repo = await NewRepositoryAsync();
 
-        Assert.Null(await repo.GetByIdAsync("ikke-et-gyldigt-id"));
+        Assert.IsNull(await repo.GetByIdAsync("ikke-et-gyldigt-id"));
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Update_CancelledBooking_IsSavedWithReason()
     {
         var repo = await NewRepositoryAsync();
@@ -70,12 +71,12 @@ public class MongoBookingRepositoryTests
         await repo.UpdateAsync(booking);
 
         var loaded = await repo.GetByIdAsync(booking.Id);
-        Assert.Equal(BookingStatus.Cancelled, loaded!.Status);
-        Assert.Equal(CancellationReason.MemberCancelled, loaded.CancellationReason);
-        Assert.Equal(Now, loaded.CancelledAt);
+        Assert.AreEqual(BookingStatus.Cancelled, loaded!.Status);
+        Assert.AreEqual(CancellationReason.MemberCancelled, loaded.CancellationReason);
+        Assert.AreEqual(Now, loaded.CancelledAt);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetByMember_FiltersOnMemberAndStatus()
     {
         var repo = await NewRepositoryAsync();
@@ -91,12 +92,12 @@ public class MongoBookingRepositoryTests
         var activeOnly = await repo.GetByMemberAsync(MemberId, BookingStatus.Active);
         var all = await repo.GetByMemberAsync(MemberId, status: null);
 
-        Assert.Single(activeOnly);
-        Assert.Equal("class-a", activeOnly[0].ClassId);
-        Assert.Equal(2, all.Count);
+        Assert.AreEqual(1, activeOnly.Count());
+        Assert.AreEqual("class-a", activeOnly[0].ClassId);
+        Assert.AreEqual(2, all.Count);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetByClass_FiltersOnClassAndStatus()
     {
         var repo = await NewRepositoryAsync();
@@ -112,23 +113,23 @@ public class MongoBookingRepositoryTests
         var activeOnClassA = await repo.GetByClassAsync("class-a", BookingStatus.Active);
         var allOnClassA = await repo.GetByClassAsync("class-a", status: null);
 
-        Assert.Single(activeOnClassA);
-        Assert.Equal("member-1", activeOnClassA[0].MemberId);
-        Assert.Equal(2, allOnClassA.Count);
+        Assert.AreEqual(1, activeOnClassA.Count());
+        Assert.AreEqual("member-1", activeOnClassA[0].MemberId);
+        Assert.AreEqual(2, allOnClassA.Count);
     }
 
     // ---------------------------------------------------------------- BR05: dobbeltbooking
 
-    [Fact]
+    [TestMethod]
     public async Task Insert_SecondActiveBookingSameMemberAndClass_IsRejected() // BR05
     {
         var repo = await NewRepositoryAsync();
 
-        Assert.True(await repo.TryInsertAsync(NewBooking()));
-        Assert.False(await repo.TryInsertAsync(NewBooking())); // det unikke index afviser den
+        Assert.IsTrue(await repo.TryInsertAsync(NewBooking()));
+        Assert.IsFalse(await repo.TryInsertAsync(NewBooking())); // det unikke index afviser den
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Insert_AfterCancellation_SameMemberCanBookAgain() // BR05 edge case
     {
         var repo = await NewRepositoryAsync();
@@ -138,23 +139,23 @@ public class MongoBookingRepositoryTests
         await repo.UpdateAsync(first);
 
         // Indexet gælder kun aktive bookinger (partial index)
-        Assert.True(await repo.TryInsertAsync(NewBooking()));
+        Assert.IsTrue(await repo.TryInsertAsync(NewBooking()));
     }
 
     // ---------------------------------------------------------------- BR04/BR10: pladser
 
-    [Fact]
+    [TestMethod]
     public async Task ReserveSeat_UpToCapacity_ThenRejects() // BR04
     {
         var repo = await NewRepositoryAsync();
 
-        Assert.True(await repo.TryReserveSeatAsync(ClassId, capacity: 2));
-        Assert.True(await repo.TryReserveSeatAsync(ClassId, capacity: 2));
-        Assert.False(await repo.TryReserveSeatAsync(ClassId, capacity: 2));
-        Assert.Equal(2, await repo.GetBookedCountAsync(ClassId));
+        Assert.IsTrue(await repo.TryReserveSeatAsync(ClassId, capacity: 2));
+        Assert.IsTrue(await repo.TryReserveSeatAsync(ClassId, capacity: 2));
+        Assert.IsFalse(await repo.TryReserveSeatAsync(ClassId, capacity: 2));
+        Assert.AreEqual(2, await repo.GetBookedCountAsync(ClassId));
     }
 
-    [Fact]
+    [TestMethod]
     public async Task ReserveSeat_ManyConcurrentRequests_NeverExceedsCapacity() // BR10
     {
         var repo = await NewRepositoryAsync();
@@ -165,11 +166,11 @@ public class MongoBookingRepositoryTests
             .Select(_ => repo.TryReserveSeatAsync(ClassId, capacity));
         var results = await Task.WhenAll(attempts);
 
-        Assert.Equal(capacity, results.Count(reserved => reserved));
-        Assert.Equal(capacity, await repo.GetBookedCountAsync(ClassId));
+        Assert.AreEqual(capacity, results.Count(reserved => reserved));
+        Assert.AreEqual(capacity, await repo.GetBookedCountAsync(ClassId));
     }
 
-    [Fact]
+    [TestMethod]
     public async Task ReleaseSeat_DecrementsButNeverBelowZero() // BR11
     {
         var repo = await NewRepositoryAsync();
@@ -178,14 +179,14 @@ public class MongoBookingRepositoryTests
         await repo.ReleaseSeatAsync(ClassId);
         await repo.ReleaseSeatAsync(ClassId); // én frigivelse for meget
 
-        Assert.Equal(0, await repo.GetBookedCountAsync(ClassId));
+        Assert.AreEqual(0, await repo.GetBookedCountAsync(ClassId));
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetBookedCount_UnknownClass_IsZero()
     {
         var repo = await NewRepositoryAsync();
 
-        Assert.Equal(0, await repo.GetBookedCountAsync("ukendt-hold"));
+        Assert.AreEqual(0, await repo.GetBookedCountAsync("ukendt-hold"));
     }
 }

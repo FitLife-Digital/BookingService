@@ -5,6 +5,7 @@ using Moq;
 namespace BookingService.Tests.Application;
 
 /// <summary>Unit tests af håndteringen af MemberDeleted (BR11, ADR 003).</summary>
+[TestClass]
 public class MemberDeletedHandlerTests
 {
     private const string MemberId = "member-1";
@@ -22,7 +23,7 @@ public class MemberDeletedHandlerTests
     private static Booking ExistingBooking(TimeSpan classStartsIn) =>
         Booking.Create(MemberId, ClassId, "Spinning", Now + classStartsIn, Now.AddDays(-1));
 
-    [Fact]
+    [TestMethod]
     public async Task Handle_CancelsFutureBookingsAndReleasesSeats() // BR11
     {
         var future1 = ExistingBooking(TimeSpan.FromHours(2));
@@ -33,15 +34,15 @@ public class MemberDeletedHandlerTests
 
         var cancelled = await _sut.HandleAsync(MemberId);
 
-        Assert.Equal(2, cancelled);
-        Assert.Equal(CancellationReason.MemberDeleted, future1.CancellationReason);
-        Assert.Equal(CancellationReason.MemberDeleted, future2.CancellationReason);
-        Assert.True(past.IsActive); // historik bevares
+        Assert.AreEqual(2, cancelled);
+        Assert.AreEqual(CancellationReason.MemberDeleted, future1.CancellationReason);
+        Assert.AreEqual(CancellationReason.MemberDeleted, future2.CancellationReason);
+        Assert.IsTrue(past.IsActive); // historik bevares
         _repo.Verify(r => r.UpdateAsync(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
         _repo.Verify(r => r.ReleaseSeatAsync(ClassId, It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Handle_NoBookings_DoesNothing() // idempotens: samme event modtaget to gange
     {
         _repo.Setup(r => r.GetByMemberAsync(MemberId, BookingStatus.Active, It.IsAny<CancellationToken>()))
@@ -49,12 +50,12 @@ public class MemberDeletedHandlerTests
 
         var cancelled = await _sut.HandleAsync(MemberId);
 
-        Assert.Equal(0, cancelled);
+        Assert.AreEqual(0, cancelled);
         _repo.Verify(r => r.UpdateAsync(It.IsAny<Booking>(), It.IsAny<CancellationToken>()), Times.Never);
         _repo.Verify(r => r.ReleaseSeatAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Handle_ClassStartingExactlyNow_IsKeptAsHistory() // edge case
     {
         var startsNow = ExistingBooking(TimeSpan.Zero);
@@ -63,7 +64,7 @@ public class MemberDeletedHandlerTests
 
         var cancelled = await _sut.HandleAsync(MemberId);
 
-        Assert.Equal(0, cancelled);
-        Assert.True(startsNow.IsActive);
+        Assert.AreEqual(0, cancelled);
+        Assert.IsTrue(startsNow.IsActive);
     }
 }

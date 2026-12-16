@@ -2,6 +2,7 @@ using BookingService.Domain;
 
 namespace BookingService.Tests.Domain;
 
+[TestClass]
 public class BookingTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero);
@@ -9,81 +10,81 @@ public class BookingTests
     private static Booking NewBooking(DateTimeOffset classStart) =>
         Booking.Create("member-1", "class-1", "Spinning", classStart, Now);
 
-    [Fact]
+    [TestMethod]
     public void Create_ValidInput_IsActiveWithoutCancellation()
     {
         var booking = NewBooking(Now.AddHours(5));
 
-        Assert.Equal(BookingStatus.Active, booking.Status);
-        Assert.True(booking.IsActive);
-        Assert.Null(booking.CancellationReason);
-        Assert.Null(booking.CancelledAt);
-        Assert.Equal(Now, booking.CreatedAt);
+        Assert.AreEqual(BookingStatus.Active, booking.Status);
+        Assert.IsTrue(booking.IsActive);
+        Assert.IsNull(booking.CancellationReason);
+        Assert.IsNull(booking.CancelledAt);
+        Assert.AreEqual(Now, booking.CreatedAt);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("   ")]
     public void Create_MissingMemberId_Throws(string memberId)
     {
-        Assert.Throws<ArgumentException>(() =>
+        Assert.ThrowsExactly<ArgumentException>(() =>
             Booking.Create(memberId, "class-1", "Spinning", Now.AddHours(1), Now));
     }
 
-    [Fact]
+    [TestMethod]
     public void Cancel_BeforeClassStarts_SetsCancelled() // BR06
     {
         var booking = NewBooking(Now.AddHours(1));
 
         booking.Cancel(CancellationReason.MemberCancelled, Now);
 
-        Assert.Equal(BookingStatus.Cancelled, booking.Status);
-        Assert.Equal(CancellationReason.MemberCancelled, booking.CancellationReason);
-        Assert.Equal(Now, booking.CancelledAt);
+        Assert.AreEqual(BookingStatus.Cancelled, booking.Status);
+        Assert.AreEqual(CancellationReason.MemberCancelled, booking.CancellationReason);
+        Assert.AreEqual(Now, booking.CancelledAt);
     }
 
-    [Fact]
+    [TestMethod]
     public void Cancel_AfterClassStarted_ThrowsClassStarted() // BR06
     {
         var booking = NewBooking(Now.AddMinutes(-1));
 
-        var ex = Assert.Throws<BookingRuleException>(() =>
+        var ex = Assert.ThrowsExactly<BookingRuleException>(() =>
             booking.Cancel(CancellationReason.MemberCancelled, Now));
 
-        Assert.Equal(BookingErrorCode.ClassStarted, ex.Code);
-        Assert.True(booking.IsActive);
+        Assert.AreEqual(BookingErrorCode.ClassStarted, ex.Code);
+        Assert.IsTrue(booking.IsActive);
     }
 
-    [Fact]
+    [TestMethod]
     public void Cancel_ExactlyAtClassStart_ThrowsClassStarted() // BR06 edge case
     {
         var booking = NewBooking(Now);
 
-        var ex = Assert.Throws<BookingRuleException>(() =>
+        var ex = Assert.ThrowsExactly<BookingRuleException>(() =>
             booking.Cancel(CancellationReason.MemberCancelled, Now));
 
-        Assert.Equal(BookingErrorCode.ClassStarted, ex.Code);
+        Assert.AreEqual(BookingErrorCode.ClassStarted, ex.Code);
     }
 
-    [Fact]
+    [TestMethod]
     public void Cancel_Twice_ThrowsAlreadyCancelled()
     {
         var booking = NewBooking(Now.AddHours(1));
         booking.Cancel(CancellationReason.MemberCancelled, Now);
 
-        var ex = Assert.Throws<BookingRuleException>(() =>
+        var ex = Assert.ThrowsExactly<BookingRuleException>(() =>
             booking.Cancel(CancellationReason.MemberCancelled, Now));
 
-        Assert.Equal(BookingErrorCode.AlreadyCancelled, ex.Code);
+        Assert.AreEqual(BookingErrorCode.AlreadyCancelled, ex.Code);
     }
 
-    [Fact]
+    [TestMethod]
     public void Cancel_MemberDeletedAfterClassStarted_IsAllowed()
     {
         var booking = NewBooking(Now.AddHours(-1));
 
         booking.Cancel(CancellationReason.MemberDeleted, Now);
 
-        Assert.Equal(CancellationReason.MemberDeleted, booking.CancellationReason);
+        Assert.AreEqual(CancellationReason.MemberDeleted, booking.CancellationReason);
     }
 }
