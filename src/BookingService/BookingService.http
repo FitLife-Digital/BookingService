@@ -1,6 +1,35 @@
 @BookingService_HostAddress = http://localhost:5179
+# Indsæt et gyldigt JWT med role og memberId (jf. AuthService-kontrakten)
+@token = <JWT>
 
-GET {{BookingService_HostAddress}}/weatherforecast/
-Accept: application/json
+### Health (kræver ikke token)
+GET {{BookingService_HostAddress}}/health
 
-###
+### Book en plads (Member)
+POST {{BookingService_HostAddress}}/api/bookings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "classId": "6750c0f1a2b3c4d5e6f70833"
+}
+
+### Mine bookinger (Member)
+GET {{BookingService_HostAddress}}/api/bookings/me
+Authorization: Bearer {{token}}
+
+### Hent én booking
+GET {{BookingService_HostAddress}}/api/bookings/6750c0f1a2b3c4d5e6f70844
+Authorization: Bearer {{token}}
+
+### Afmeld booking
+POST {{BookingService_HostAddress}}/api/bookings/6750c0f1a2b3c4d5e6f70844/cancel
+Authorization: Bearer {{token}}
+
+### Deltagerliste (Trainer, Admin)
+GET {{BookingService_HostAddress}}/api/bookings?classId=6750c0f1a2b3c4d5e6f70833
+Authorization: Bearer {{token}}
+
+### Ledige pladser
+GET {{BookingService_HostAddress}}/api/bookings/classes/6750c0f1a2b3c4d5e6f70833/availability
+Authorization: Bearer {{token}}
